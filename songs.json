@@ -13,7 +13,9 @@
       "Trance"
     ],
     "audioUrl": "audio/maximum_boss_phase.mp3",
-    "chartUrl": "charts/maximum_boss_phase.json"
+    "chartUrl": "charts/maximum_boss_phase.json",
+    "sync": 0,
+    "drumUrl": "charts/maximum_boss_phase_drum.json"
   },
   {
     "id": "apex_horizon",
@@ -28,7 +30,9 @@
       "MP3"
     ],
     "audioUrl": "audio/apex_horizon.mp3",
-    "chartUrl": "charts/apex_horizon.json"
+    "chartUrl": "charts/apex_horizon.json",
+    "sync": 0.062,
+    "drumUrl": "charts/apex_horizon_drum.json"
   },
   {
     "id": "midnight_overdrive",
@@ -43,7 +47,9 @@
       "MP3"
     ],
     "audioUrl": "audio/midnight_overdrive.mp3",
-    "chartUrl": "charts/midnight_overdrive.json"
+    "chartUrl": "charts/midnight_overdrive.json",
+    "sync": 0.055,
+    "drumUrl": "charts/midnight_overdrive_drum.json"
   },
   {
     "id": "sakura_high_speed_run",
@@ -58,7 +64,9 @@
       "MP3"
     ],
     "audioUrl": "audio/sakura_high_speed_run.mp3",
-    "chartUrl": "charts/sakura_high_speed_run.json"
+    "chartUrl": "charts/sakura_high_speed_run.json",
+    "sync": 0.055,
+    "drumUrl": "charts/sakura_high_speed_run_drum.json"
   },
   {
     "id": "velocity_ascent",
@@ -73,7 +81,9 @@
       "MP3"
     ],
     "audioUrl": "audio/velocity_ascent.mp3",
-    "chartUrl": "charts/velocity_ascent.json"
+    "chartUrl": "charts/velocity_ascent.json",
+    "sync": 0.055,
+    "drumUrl": "charts/velocity_ascent_drum.json"
   },
   {
     "id": "kinetic_overdrive",
@@ -88,7 +98,9 @@
       "MP3"
     ],
     "audioUrl": "audio/kinetic_overdrive.mp3",
-    "chartUrl": "charts/kinetic_overdrive.json"
+    "chartUrl": "charts/kinetic_overdrive.json",
+    "sync": 0.056,
+    "drumUrl": "charts/kinetic_overdrive_drum.json"
   },
   {
     "id": "terminal_lockdown",
@@ -103,6 +115,8 @@
       "MP3"
     ],
     "audioUrl": "audio/terminal_lockdown.mp3",
-    "chartUrl": "charts/terminal_lockdown.json"
+    "chartUrl": "charts/terminal_lockdown.json",
+    "sync": 0.072,
+    "drumUrl": "charts/terminal_lockdown_drum.json"
   }
 ]
