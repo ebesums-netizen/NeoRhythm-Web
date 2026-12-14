@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>チュン 調整</title>
+<meta name="claude:search" content="NeoRhythm Webのドラム音「チュン」(電子ドラムの短いレーザー音)を、スライダーで調整して聴き比べるページ。高さ・下降の速さ・長さ・金属感・ノイズ・胴鳴りを変えて再生し、気に入った値をコピーできる。">
+<style>
+:root{--bg:#f6f7f9;--fg:#15171a;--mut:#6b7280;--card:#fff;--line:#d9dde3;--ac:#0a84a6;--onac:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101215;--fg:#e8eaed;--mut:#9aa1ab;--card:#1a1d21;--line:#2c3138;--ac:#38bdf8;--onac:#06222d}}
+:root[data-theme="dark"]{--bg:#101215;--fg:#e8eaed;--mut:#9aa1ab;--card:#1a1d21;--line:#2c3138;--ac:#38bdf8;--onac:#06222d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;padding:16px;max-width:560px;margin-inline:auto}
+h1{font-size:20px;margin:6px 0 2px}p.s{color:var(--mut);margin:0 0 12px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.pre{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:8px 12px;min-height:40px}
+button.p{background:var(--ac);color:var(--onac);border-color:var(--ac);font-weight:700}
+.r{display:grid;grid-template-columns:7.5em 1fr 4.5em;gap:8px;align-items:center;margin:6px 0}
+.r input{width:100%;accent-color:var(--ac)}.r b{font-weight:600;font-size:13px}.r span{text-align:right;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}
+textarea{width:100%;box-sizing:border-box;min-height:5.5em;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,monospace}
+</style>
+</head>
+<body>
+<h1>チュン 調整</h1>
+<p class="s">スライダーを動かして「再生」。気に入ったら下の1行をコピーして、チャットに貼って送ってください。</p>
+<div class="card"><div class="pre" id="pre"></div></div>
+<div class="card" id="sl"></div>
+<div class="card"><button class="p" id="play">▶ 再生</button> <button id="twice">▶▶ 2連</button> <button id="reset">標準に戻す</button></div>
+<div class="card"><textarea id="out" readonly></textarea><div style="margin-top:8px"><button id="copy">この値をコピー</button> <span id="msg" class="s"></span></div></div>
+<script>
+const DEF={f0:7950,f1:450,tau:.009,dec:.03,metal:.08,ratio:1.5,noise:.12,body:.14,bodyF:350,bodyDec:.07,gain:1};
+const SL=[['f0','最初の高さ',2000,16000,50,'Hz'],['f1','下がり先',150,2000,10,'Hz'],['tau','下降の速さ(小さいほど速い)',.002,.03,.001,'s'],['dec','長さ',.01,.12,.005,'s'],['metal','金属感',0,.3,.01,''],['ratio','金属の音程比',1.2,2.2,.01,''],['noise','ノイズ',0,.3,.01,''],['body','低い胴鳴り',0,.3,.01,''],['bodyF','胴鳴りの高さ',120,900,10,'Hz'],['bodyDec','胴鳴りの長さ',.02,.3,.01,'s'],['gain','全体の音量',.3,2,.05,'']];
+const PRE=[['標準',{}],['もっと金属的',{metal:.2,ratio:1.41,noise:.18,tau:.012,dec:.04}],['もっと短く',{dec:.015,bodyDec:.03,tau:.006,body:.08}],['ピッチ高く',{f0:11000,f1:900,bodyF:600}],['ピッチ低く(太く)',{f0:4500,f1:250,bodyF:220,body:.2}],['長め(余韻)',{dec:.06,bodyDec:.15,tau:.014}]];
+let P={...DEF},AC=null,DB=null,NZ=null;
+function ac(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
+function dbus(){if(!DB||DB.context!==AC){DB=AC.createDynamicsCompressor();DB.threshold.value=-10;DB.knee.value=6;DB.ratio.value=12;DB.attack.value=.002;DB.release.value=.12;const sh=AC.createWaveShaper(),cv=new Float32Array(2049);for(let i=0;i<2049;i++)cv[i]=Math.tanh((i/1024-1)*1.2)/Math.tanh(1.2)*.9;sh.curve=cv;sh.oversample='2x';DB.connect(sh);sh.connect(AC.destination)}return DB}
+function noise(t,g){if(!NZ||NZ.sampleRate!==AC.sampleRate){const R=AC.sampleRate,b=AC.createBuffer(1,R,R),d=b.getChannelData(0);for(let i=0;i<R;i++)d[i]=Math.random()*2-1;NZ=b}const s=AC.createBufferSource(),f=AC.createBiquadFilter(),e=AC.createGain();s.buffer=NZ;f.type='highpass';f.frequency.value=1500;f.Q.value=.7;e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(.001,t+.05);s.connect(f);f.connect(e);e.connect(dbus());s.start(t,Math.random()*.5);s.stop(t+.07)}
+function zap(t){const o=AC.createOscillator(),o2=AC.createOscillator(),b=AC.createOscillator(),e=AC.createGain(),e2=AC.createGain(),eb=AC.createGain();o.type=o2.type=b.type='sine';
+ o.frequency.setValueAtTime(P.f0,t);o.frequency.setTargetAtTime(P.f1,t,P.tau);o2.frequency.setValueAtTime(P.f0*P.ratio,t);o2.frequency.setTargetAtTime(P.f1*P.ratio,t,P.tau);b.frequency.setValueAtTime(P.bodyF*2.57,t);b.frequency.setTargetAtTime(P.bodyF,t,.06);
+ [[e,.2,P.dec],[e2,P.metal,P.dec*.67],[eb,P.body,P.bodyDec]].forEach(([g,a,tc])=>{g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(a*P.gain,t+.001);g.gain.setTargetAtTime(0,t+.001,tc);g.connect(dbus())});
+ o.connect(e);o2.connect(e2);b.connect(eb);[o,o2,b].forEach(n=>{n.start(t);n.stop(t+.5+P.bodyDec*3)});noise(t,P.noise*P.gain)}
+const $=q=>document.querySelector(q);
+function fmt(k,v){return k==='f0'||k==='f1'||k==='bodyF'?Math.round(v):+(+v).toFixed(3)}
+function show(){$('#out').value='const ZAP={'+Object.keys(DEF).map(k=>k+':'+fmt(k,P[k])).join(',')+'};';SL.forEach(([k,,,,,u])=>{const i=$('#i_'+k);i.value=P[k];$('#v_'+k).textContent=fmt(k,P[k])+(u||'')})}
+SL.forEach(([k,n,lo,hi,st])=>{const r=document.createElement('div');r.className='r';r.innerHTML='<b>'+n+'</b><input type="range" id="i_'+k+'" min="'+lo+'" max="'+hi+'" step="'+st+'"><span id="v_'+k+'"></span>';$('#sl').appendChild(r);r.querySelector('input').oninput=e=>{P[k]=+e.target.value;show()};r.querySelector('input').onchange=()=>{ac();zap(AC.currentTime+.02)}});
+PRE.forEach(([n,v])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{P={...DEF,...v};show();ac();zap(AC.currentTime+.02)};$('#pre').appendChild(b)});
+$('#play').onclick=()=>{ac();zap(AC.currentTime+.02)};
+$('#twice').onclick=()=>{ac();const t=AC.currentTime+.02;zap(t);zap(t+.12)};
+$('#reset').onclick=()=>{P={...DEF};show()};
+$('#copy').onclick=async()=>{const t=$('#out').value;try{await navigator.clipboard.writeText(t);$('#msg').textContent='コピーしました'}catch(e){$('#out').select();$('#msg').textContent='選択しました。長押しでコピーしてください'}};
+show();
+</script>
+</body>
+</html>

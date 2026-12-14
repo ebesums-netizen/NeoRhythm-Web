@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NeoRhythm 音ズレ確認</title>
+<style>
+:root{--bg:#f3f5fb;--fg:#171a33;--card:#fff;--a:#0b7f95;--line:#c9cfe4;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1024;--fg:#e9ecff;--card:#1a1f40;--a:#5fe0f0;--line:#353c6b;color-scheme:dark}}
+body{margin:0 auto;max-width:30rem;padding:1rem;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+h1{font-size:1.3rem}
+button,select{font:inherit;width:100%;padding:.8rem;margin:.3rem 0;border:2px solid var(--line);border-radius:.6rem;background:var(--card);color:var(--fg)}
+.ab{display:flex;gap:.6rem}.ab button{font-size:1.6rem;font-weight:700;border-color:var(--a)}
+button.on{background:var(--a);color:var(--bg)}
+#msg{min-height:3em}
+</style></head><body>
+<h1>どちらのクリックが曲と合う？</h1>
+<p>AとBを聴き比べて、ドラムとクリックが重なる方を選びます。ずれている方は「タタッ」と二重に聞こえます。</p>
+<select id="song" aria-label="曲"></select>
+<div class="ab"><button id="A">A</button><button id="B">B</button></div>
+<button id="next">曲の別の場所にする</button>
+<button id="stop">止める</button>
+<p>合っていたのは</p>
+<div class="ab"><button data-v="A">A</button><button data-v="B">B</button></div>
+<button data-v="?">違いが分からない</button>
+<p id="msg" role="status"></p>
+<button id="copy">結果をコピー</button>
+<script>
+const $=s=>document.querySelector(s),say=t=>$('#msg').textContent=t,res={};
+let songs=[],AC,cache={},nodes=[],from=30,run=0,fix={};
+fetch('songs.json',{cache:'no-cache'}).then(r=>r.json()).then(l=>{
+  songs=l.filter(s=>s.audioUrl&&s.sync);
+  songs.forEach((s,i)=>{$('#song').add(new Option(s.title,i));fix[s.id]=Math.random()<.5?'A':'B'});
+  if(!songs.length)say('songs.json に sync のある曲がありません。最新の songs.json をアップロードしてください。');
+}).catch(()=>say('songs.json を読めません。index.html と同じ場所に置いて開いてください。'));
+function stop(){run++;nodes.forEach(n=>{try{n.stop()}catch(e){}});nodes=[];['A','B'].forEach(k=>$('#'+k).classList.remove('on'))}
+async function play(k){
+  const s=songs[$('#song').value];if(!s)return;
+  stop();const me=run;
+  if(navigator.audioSession)navigator.audioSession.type='playback';
+  AC=AC||new AudioContext();await AC.resume();
+  say('読み込み中…');
+  try{if(!cache[s.id]){const r=await fetch(s.audioUrl);if(!r.ok)throw 0;cache[s.id]=await AC.decodeAudioData(await r.arrayBuffer())}}
+  catch(e){say('曲を読めません。通信を確認して、もう一度押してください。');return}
+  if(me!==run)return;
+  const buf=cache[s.id],beat=60/s.bpm,late=fix[s.id]===k?s.sync:0,off=s.offset||0;
+  const first=Math.ceil((Math.min(from,buf.duration-15)-off)/beat),start=off+first*beat-.3,t0=AC.currentTime+.15;
+  const src=AC.createBufferSource(),g=AC.createGain();src.buffer=buf;g.gain.value=.7;src.connect(g);g.connect(AC.destination);src.start(t0,start,12);nodes.push(src);
+  for(let i=0;i<64;i++){
+    const t=t0+(off+(first+i)*beat+late-start);if(t>t0+11.8)break;
+    const o=AC.createOscillator(),e=AC.createGain();o.frequency.value=2600;
+    e.gain.setValueAtTime(.6,t);e.gain.exponentialRampToValueAtTime(.001,t+.03);
+    o.connect(e);e.connect(AC.destination);o.start(t);o.stop(t+.04);nodes.push(o);
+  }
+  $('#'+k).classList.add('on');say(k+' を再生中');
+}
+$('#A').onclick=()=>play('A');$('#B').onclick=()=>play('B');
+$('#stop').onclick=stop;
+$('#song').onchange=()=>{stop();from=30;say('')};
+$('#next').onclick=()=>{stop();const b=cache[(songs[$('#song').value]||{}).id];from+=20;if(b&&from>b.duration-15)from=10;say('場所を変えました。AかBを押してください。')};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{
+  const s=songs[$('#song').value];if(!s)return;stop();
+  const v=b.dataset.v;res[s.id]=v==='?'?'不明':v===fix[s.id]?'補正あり':'補正なし';
+  say(s.title+'：'+res[s.id]+'（補正ありは '+fix[s.id]+'）。次の曲を選んでください。');
+});
+$('#copy').onclick=()=>{
+  const t='音ズレ確認 '+(Object.entries(res).map(([k,v])=>k+'='+v).join(', ')||'未回答');
+  navigator.clipboard.writeText(t).then(()=>say('コピーしました：'+t),()=>say(t));
+};
+</script></body></html>
