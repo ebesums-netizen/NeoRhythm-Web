@@ -131,7 +131,7 @@ const api=async(fn,arg,x)=>{if(!API_URL||(!TOK&&fn!=='login'))return null;try{co
  if(j.err&&fn!=='login'){logout(j.err);return null}return fn==='login'||fn==='me'?j:j.data}catch(e){return null}};
 /* ---------- 機能スイッチ (スプレッドシート Config) ---------- */
 /* 新機能は false で出荷 → Configシートで TRUE にして公開。問題があれば FALSE に戻すだけ。URLに ?on=名前 を付けると、自分だけ試し見できる */
-const FEATURES={melody:true,sndsel:true,fx2:false,drum:false,sdrum:false,drumchart:false,syncfix:false}; /* melody=メロディ打鍵音(FALSEで全員が旧アルペジオ) / sndsel=打鍵音の切替欄 / fx2=打鍵エフェクト強化(花火) / drum=ドラムキット音色 / sdrum=シンセドラム音色(電子ドラム) / drumchart=ドラム専用譜面(音色がドラムのとき) / syncfix=曲ごとの音ズレ補正(songs.jsonのsync秒だけ譜面を遅らせる) */
+const FEATURES={melody:true,sndsel:true,fx2:false,drum:false,sdrum:false,drumchart:false,syncfix:true}; /* melody=メロディ打鍵音(FALSEで全員が旧アルペジオ) / sndsel=打鍵音の切替欄 / fx2=打鍵エフェクト強化(花火) / drum=ドラムキット音色 / sdrum=シンセドラム音色(電子ドラム) / drumchart=ドラム専用譜面(音色がドラムのとき) / syncfix=曲ごとの音ズレ補正(songs.jsonのsync秒だけ譜面を遅らせる) */
 const flags=createFeatureFlags(FEATURES,{search:location.search});
 const CFGKEY='nr_cfg_v1';let CFGSRC='初期値';
 function renderFeatures(){document.querySelectorAll('[data-feature]').forEach(el=>{el.style.display=flags.isOn(el.dataset.feature)?'':'none'});
@@ -322,7 +322,7 @@ function drum(l,ds){const t=AC.currentTime+(ds||0);switch(l){case 0:dTone(t,170,
 function dMetal(t,hp,g,dec){const e=AC.createGain(),f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=hp;e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(.001,t+dec);f.connect(e);e.connect(dbus());[205.3,304.4,369.6,522.7,540,800].forEach(fr=>{const o=AC.createOscillator(),q=AC.createGain();o.type='square';o.frequency.value=fr;q.gain.value=.16;o.connect(q);q.connect(f);o.start(t);o.stop(t+dec+.02)})}
 
 /* チュン(ドラムの音 v=8): 添付曲の短い電子ドラムの音を測って似せた合成音。約8kHzから急降下(時定数9ms)+高域ノイズ+低い胴鳴り。ドラムキットでもシンセドラムでも鳴る */
-const ZAP={f0:7950,f1:450,tau:.009,dec:.03,metal:.08,ratio:1.5,noise:.12,body:.14,bodyF:350,bodyDec:.07,gain:1}; /* チュンの調整値(zap_tuner で試して貼り替える): f0=最初の高さ(Hz) f1=下がり先(Hz) tau=下降の速さ(秒・小さいほど速い) dec=長さ(秒) metal=金属感の量 ratio=金属の音の比率 noise=ノイズ body=低い胴鳴り bodyF=胴鳴りの高さ bodyDec=胴鳴りの長さ gain=全体の音量 */
+const ZAP={f0:7950,f1:450,tau:0.009,dec:0.03,metal:0.08,ratio:1.58,noise:0.15,body:0.3,bodyF:270,bodyDec:0.3,gain:1.1}; /* チュンの調整値(zap_tuner で試して貼り替える): f0=最初の高さ(Hz) f1=下がり先(Hz) tau=下降の速さ(秒・小さいほど速い) dec=長さ(秒) metal=金属感の量 ratio=金属の音の比率 noise=ノイズ body=低い胴鳴り bodyF=胴鳴りの高さ bodyDec=胴鳴りの長さ gain=全体の音量 */
 function zap(t,P){P=P||ZAP;const o=AC.createOscillator(),o2=AC.createOscillator(),b=AC.createOscillator(),e=AC.createGain(),e2=AC.createGain(),eb=AC.createGain();o.type=o2.type=b.type='sine';
  o.frequency.setValueAtTime(P.f0,t);o.frequency.setTargetAtTime(P.f1,t,P.tau);o2.frequency.setValueAtTime(P.f0*P.ratio,t);o2.frequency.setTargetAtTime(P.f1*P.ratio,t,P.tau);b.frequency.setValueAtTime(P.bodyF*2.57,t);b.frequency.setTargetAtTime(P.bodyF,t,.06);
  [[e,.2,P.dec],[e2,P.metal,P.dec*.67],[eb,P.body,P.bodyDec]].forEach(([g,a,tc])=>{g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(a*P.gain,t+.001);g.gain.setTargetAtTime(0,t+.001,tc);g.connect(dbus())});
