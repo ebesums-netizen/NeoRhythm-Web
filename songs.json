@@ -118,5 +118,56 @@
     "chartUrl": "charts/terminal_lockdown.json",
     "sync": 0.072,
     "drumUrl": "charts/terminal_lockdown_drum.json"
+  },
+  {
+    "id": "kyoudake_wa_eien",
+    "title": "今日だけは 永遠",
+    "artist": "Taro",
+    "bpm": 150,
+    "offset": 0.067,
+    "key": 9,
+    "duration": 155,
+    "seed": 150150,
+    "tags": [
+      "MP3"
+    ],
+    "audioUrl": "audio/kyoudake_wa_eien.mp3",
+    "chartUrl": "charts/kyoudake_wa_eien.json",
+    "sync": 0,
+    "drumUrl": "charts/kyoudake_wa_eien_drum.json"
+  },
+  {
+    "id": "yuuhi_ga_kakureru_made",
+    "title": "夕日が隠れるまで",
+    "artist": "Taro",
+    "bpm": 120,
+    "offset": 0.063,
+    "key": 0,
+    "duration": 179,
+    "seed": 120120,
+    "tags": [
+      "MP3"
+    ],
+    "audioUrl": "audio/yuuhi_ga_kakureru_made.mp3",
+    "chartUrl": "charts/yuuhi_ga_kakureru_made.json",
+    "sync": 0,
+    "drumUrl": "charts/yuuhi_ga_kakureru_made_drum.json"
+  },
+  {
+    "id": "tsunaida_yubisaki",
+    "title": "繋いだ指先",
+    "artist": "Taro",
+    "bpm": 124,
+    "offset": 0.077,
+    "key": 9,
+    "duration": 169,
+    "seed": 124124,
+    "tags": [
+      "MP3"
+    ],
+    "audioUrl": "audio/tsunaida_yubisaki.mp3",
+    "chartUrl": "charts/tsunaida_yubisaki.json",
+    "sync": 0,
+    "drumUrl": "charts/tsunaida_yubisaki_drum.json"
   }
 ]
