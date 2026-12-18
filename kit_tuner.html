@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ドラムキット 調整</title>
+<meta name="claude:search" content="NeoRhythm Webのドラムキット7種(レーザータム・サビ盛り上げ・ハードコア・テクノ連打・フィル・ボス戦・万能)の、キック・タム・スネア・ハイハット・クラップ・クラッシュ・チュンの各音を、スライダーで個別に調整して聴き比べるページ。気に入った値は1行でコピーできる。">
+<style>
+:root{--bg:#f6f7f9;--fg:#15171a;--mut:#6b7280;--card:#fff;--line:#d9dde3;--ac:#0a84a6;--onac:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101215;--fg:#e8eaed;--mut:#9aa1ab;--card:#1a1d21;--line:#2c3138;--ac:#38bdf8;--onac:#06222d}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;padding:16px;max-width:560px;margin-inline:auto}
+h1{font-size:20px;margin:6px 0 2px}p.s{color:var(--mut);margin:0 0 12px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+button,select{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:8px 12px;min-height:40px}
+select{width:100%;margin:3px 0}button.p{background:var(--ac);color:var(--onac);border-color:var(--ac);font-weight:700}
+.bt{display:flex;flex-wrap:wrap;gap:6px}
+.r{display:grid;grid-template-columns:8.5em 1fr 4.6em;gap:8px;align-items:center;margin:6px 0}
+.r input{width:100%;accent-color:var(--ac)}.r b{font-weight:600;font-size:13px}.r span{text-align:right;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}
+textarea{width:100%;box-sizing:border-box;min-height:7em;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,monospace}
+</style>
+</head>
+<body>
+<h1>ドラムキット 調整</h1>
+<p class="s">キットと音を選び、スライダーを動かして「再生」。気に入ったら下の出力をコピーして、チャットに貼って送ってください。</p>
+<div class="card"><select id="kit" aria-label="キット"></select><select id="vc" aria-label="音"></select></div>
+<div class="card" id="sl"></div>
+<div class="card"><div class="bt"><button class="p" id="play">▶ 再生</button><button id="fast">▶▶ 4連打</button><button id="all">全部の音</button><button id="demo">デモ1小節</button></div>
+<div class="bt" style="margin-top:6px"><button id="rv">この音を元に戻す</button><button id="rk">このキットを元に戻す</button></div></div>
+<div class="card"><textarea id="out" readonly></textarea><div class="bt" style="margin-top:8px"><button class="p" id="cp1">このキットをコピー</button><button id="cpa">全キットをコピー</button></div><p class="s" id="msg" style="margin:8px 0 0"></p></div>
+<script>
+/* キット(スイッチ kits): 資料の7セットを合成した電子ドラム。音色欄に「キット1〜7」が増える。9つの音(0キック 1ロータム 2スネア 3閉HH 4クラップ 5開HH 6ハイタム 7クラッシュ 8チュン)ごとの値。kit_tuner.html で調整して、出力の行を貼り替える。8は ZAP を上書きする値 */
+const KB={0:{f0:150,f1:48,fd:0.07,g:0.62,dec:0.55,nz:0.1},1:{f0:320,f1:85,fd:0.16,g:0.5,dec:0.4,nz:0.1},2:{f0:230,f1:160,fd:0.08,g:0.3,dec:0.14,nf:1500,ng:0.38,nd:0.2},3:{hp:7500,g:0.9,dec:0.05},4:{f:1200,q:2.5,g:1.1,dec:0.22},5:{hp:7000,g:0.9,dec:0.32},6:{f0:420,f1:170,fd:0.12,g:0.5,dec:0.3,nz:0.08},7:{hp:4500,g:0.8,dec:1.1}};
+const KITS={};
+KITS.kit1={n:'王道レーザータム',v:{0:{f0:170,f1:50,fd:0.06,g:0.62,dec:0.3,nz:0.12},1:{f0:520,f1:110,fd:0.07,g:0.55,dec:0.22,nz:0.1},2:{f0:260,f1:170,fd:0.05,g:0.3,dec:0.12,nf:1800,ng:0.36,nd:0.14},3:{hp:8000,g:1,dec:0.04},4:{f:1300,q:2.5,g:1,dec:0.16},5:{hp:7500,g:1,dec:0.24},6:{f0:900,f1:190,fd:0.06,g:0.5,dec:0.2,nz:0.1},7:{hp:5000,g:0.95,dec:0.8},8:{}}};
+KITS.kit2={n:'サビ盛り上げ',v:{0:{f0:190,f1:60,fd:0.05,g:0.6,dec:0.22,nz:0.15},1:{f0:900,f1:220,fd:0.05,g:0.5,dec:0.14,nz:0.12},2:{f0:300,f1:210,fd:0.04,g:0.28,dec:0.1,nf:2500,ng:0.4,nd:0.12},3:{hp:9500,g:1.1,dec:0.03},4:{f:1800,q:2,g:1,dec:0.12},5:{hp:9000,g:1,dec:0.18},6:{f0:1500,f1:340,fd:0.045,g:0.5,dec:0.12,nz:0.14},7:{hp:6500,g:0.95,dec:0.6},8:{f0:10500,f1:800,tau:0.007,dec:0.025,metal:0.12,ratio:1.7,body:0.15,bodyF:400,bodyDec:0.08}}};
+KITS.kit3={n:'ハードコア・ボス',v:{0:{f0:200,f1:42,fd:0.09,g:0.7,dec:0.5,nz:0.35},1:{f0:450,f1:70,fd:0.1,g:0.6,dec:0.3,nz:0.3},2:{f0:240,f1:150,fd:0.06,g:0.32,dec:0.16,nf:1200,ng:0.4,nd:0.22},3:{hp:6500,g:1,dec:0.06},4:{f:1000,q:3,g:1.2,dec:0.24},5:{hp:6000,g:1,dec:0.4},6:{f0:800,f1:120,fd:0.08,g:0.55,dec:0.24,nz:0.3},7:{hp:3500,g:0.9,dec:1.4},8:{f0:7000,f1:300,tau:0.012,dec:0.04,metal:0.2,ratio:1.41,noise:0.3,body:0.4,bodyF:200,bodyDec:0.35}}};
+KITS.kit4={n:'テクノ連打',v:{0:{f0:160,f1:52,fd:0.04,g:0.6,dec:0.16,nz:0.1},1:{f0:400,f1:130,fd:0.035,g:0.5,dec:0.08,nz:0.08},2:{f0:240,f1:180,fd:0.03,g:0.28,dec:0.07,nf:2200,ng:0.34,nd:0.07},3:{hp:9000,g:1.1,dec:0.02},4:{f:1500,q:3,g:1,dec:0.08},5:{hp:8500,g:1,dec:0.1},6:{f0:650,f1:230,fd:0.03,g:0.45,dec:0.07,nz:0.08},7:{hp:6000,g:0.9,dec:0.45},8:{f0:6500,f1:600,tau:0.005,dec:0.015,metal:0.05,noise:0.1,body:0.1,bodyF:300,bodyDec:0.05,gain:1.35}}};
+KITS.kit5={n:'フィル専用',v:{0:{f0:150,f1:45,fd:0.1,g:0.6,dec:0.4,nz:0.1},1:{f0:500,f1:80,fd:0.3,g:0.55,dec:0.55,nz:0.1},2:{f0:250,f1:150,fd:0.1,g:0.3,dec:0.2,nf:1500,ng:0.36,nd:0.25},3:{hp:7500,g:1,dec:0.05},4:{f:1200,q:2.5,g:1,dec:0.24},5:{hp:7000,g:1,dec:0.4},6:{f0:200,f1:900,fd:0.28,g:0.5,dec:0.45,nz:0.08},7:{hp:4500,g:0.95,dec:1.5},8:{f0:9000,f1:300,tau:0.03,dec:0.07,metal:0.12,noise:0.15,body:0.3,bodyF:250,bodyDec:0.5}}};
+KITS.kit6={n:'ボス戦・大型',v:{0:{f0:130,f1:36,fd:0.12,g:0.75,dec:0.7,nz:0.2},1:{f0:300,f1:48,fd:0.15,g:0.65,dec:0.5,nz:0.2},2:{f0:200,f1:120,fd:0.08,g:0.4,dec:0.2,nf:1000,ng:0.5,nd:0.3},3:{hp:6500,g:0.85,dec:0.06},4:{f:900,q:2,g:1.2,dec:0.3},5:{hp:6000,g:0.9,dec:0.5},6:{f0:520,f1:80,fd:0.18,g:0.6,dec:0.4,nz:0.2},7:{hp:3000,g:0.8,dec:1.8},8:{f0:5500,f1:150,tau:0.02,dec:0.06,metal:0.15,ratio:1.33,noise:0.25,body:0.4,bodyF:140,bodyDec:0.6,gain:0.9}}};
+KITS.kit7={n:'万能',v:{0:{f0:160,f1:50,fd:0.06,g:0.62,dec:0.4,nz:0.1},1:{f0:620,f1:120,fd:0.09,g:0.52,dec:0.3,nz:0.1},2:{f0:240,f1:165,fd:0.07,g:0.3,dec:0.14,nf:1600,ng:0.38,nd:0.18},3:{hp:7800,g:0.85,dec:0.045},4:{f:1250,q:2.5,g:1.05,dec:0.19},5:{hp:7200,g:0.85,dec:0.3},6:{f0:1000,f1:200,fd:0.08,g:0.5,dec:0.25,nz:0.1},7:{hp:4800,g:0.8,dec:1},8:{}}};
+
+let DNZ=null,DB=null;
+function dbus(){if(!DB||DB.context!==AC){DB=AC.createDynamicsCompressor();DB.threshold.value=-10;DB.knee.value=6;DB.ratio.value=12;DB.attack.value=.002;DB.release.value=.12;const sh=AC.createWaveShaper(),cv=new Float32Array(2049);for(let i=0;i<2049;i++)cv[i]=Math.tanh((i/1024-1)*1.2)/Math.tanh(1.2)*.9;sh.curve=cv;sh.oversample='2x';DB.connect(sh);sh.connect(AC.destination)}return DB}
+function dnoise(){if(!DNZ||DNZ.sampleRate!==AC.sampleRate){const R=AC.sampleRate,b=AC.createBuffer(1,R,R),d=b.getChannelData(0);for(let i=0;i<R;i++)d[i]=Math.random()*2-1;DNZ=b}return DNZ}
+function dNoise(t,ft,fr,q,g,dec,o){const s=AC.createBufferSource(),f=AC.createBiquadFilter(),e=AC.createGain();s.buffer=dnoise();f.type=ft;f.frequency.value=fr;f.Q.value=q;e.gain.setValueAtTime(g,t+o);e.gain.exponentialRampToValueAtTime(.001,t+o+dec);s.connect(f);f.connect(e);e.connect(dbus());s.start(t+o,Math.random()*.5);s.stop(t+o+dec+.02)}
+function dTone(t,f0,f1,fd,g,dec,ty){const o=AC.createOscillator(),e=AC.createGain();o.type=ty||'sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+fd);e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(.001,t+dec);o.connect(e);e.connect(dbus());o.start(t);o.stop(t+dec+.02)}
+function drum(l,ds){const t=AC.currentTime+(ds||0);switch(l){case 0:dTone(t,170,45,.12,.7,.38);dNoise(t,'highpass',2500,.7,.15,.02,0);break;case 1:dTone(t,150,85,.15,.6,.32);break;case 2:dTone(t,200,150,.05,.35,.12,'triangle');dNoise(t,'bandpass',1900,.8,.45,.17,0);break;case 3:dNoise(t,'highpass',7500,.7,.4,.05,0);break;case 4:[0,.012,.024].forEach((o,i)=>dNoise(t,'bandpass',1500,1,.6,i<2?.02:.16,o));break;case 5:dNoise(t,'highpass',7000,.7,.36,.3,0);break;case 6:dTone(t,240,150,.12,.5,.26);break;case 8:zap(t);break;default:dNoise(t,'highpass',4500,.5,.3,1,0);dNoise(t,'bandpass',8000,1,.2,.8,0)}}
+
+/* シンセドラム(スイッチ sdrum): 電子ドラムの音。808風キック(長い低音)・シモンズ風タム(ピュンと下がる)・金属的なハイハット(矩形波6本)・クラップ・クラッシュ。レーン割当はドラムキットと同じ(音の種類 v) */
+function dMetal(t,hp,g,dec){const e=AC.createGain(),f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=hp;e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(.001,t+dec);f.connect(e);e.connect(dbus());[205.3,304.4,369.6,522.7,540,800].forEach(fr=>{const o=AC.createOscillator(),q=AC.createGain();o.type='square';o.frequency.value=fr;q.gain.value=.16;o.connect(q);q.connect(f);o.start(t);o.stop(t+dec+.02)})}
+
+/* チュン(ドラムの音 v=8): 添付曲の短い電子ドラムの音を測って似せた合成音。約8kHzから急降下(時定数9ms)+高域ノイズ+低い胴鳴り。ドラムキットでもシンセドラムでも鳴る */
+const ZAP={f0:7950,f1:450,tau:0.009,dec:0.03,metal:0.08,ratio:1.58,noise:0.15,body:0.3,bodyF:270,bodyDec:0.3,gain:1.1}; /* チュンの調整値(zap_tuner で試して貼り替える): f0=最初の高さ(Hz) f1=下がり先(Hz) tau=下降の速さ(秒・小さいほど速い) dec=長さ(秒) metal=金属感の量 ratio=金属の音の比率 noise=ノイズ body=低い胴鳴り bodyF=胴鳴りの高さ bodyDec=胴鳴りの長さ gain=全体の音量 */
+function zap(t,P){P=P||ZAP;const o=AC.createOscillator(),o2=AC.createOscillator(),b=AC.createOscillator(),e=AC.createGain(),e2=AC.createGain(),eb=AC.createGain();o.type=o2.type=b.type='sine';
+ o.frequency.setValueAtTime(P.f0,t);o.frequency.setTargetAtTime(P.f1,t,P.tau);o2.frequency.setValueAtTime(P.f0*P.ratio,t);o2.frequency.setTargetAtTime(P.f1*P.ratio,t,P.tau);b.frequency.setValueAtTime(P.bodyF*2.57,t);b.frequency.setTargetAtTime(P.bodyF,t,.06);
+ [[e,.2,P.dec],[e2,P.metal,P.dec*.67],[eb,P.body,P.bodyDec]].forEach(([g,a,tc])=>{g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(a*P.gain,t+.001);g.gain.setTargetAtTime(0,t+.001,tc);g.connect(dbus())});
+ o.connect(e);o2.connect(e2);b.connect(eb);[o,o2,b].forEach(n=>{n.start(t);n.stop(t+.5+P.bodyDec*3)});dNoise(t,'highpass',1500,.7,P.noise*P.gain,.05,0)}
+function sdrum(l,ds){const t=AC.currentTime+(ds||0);switch(l){case 0:dTone(t,150,48,.07,.62,.55);dNoise(t,'highpass',3000,.7,.1,.012,0);break;case 1:dTone(t,320,85,.16,.5,.4);dNoise(t,'bandpass',2500,1,.1,.02,0);break;case 2:dTone(t,230,160,.08,.3,.14,'triangle');dNoise(t,'highpass',1500,.7,.38,.2,0);dNoise(t,'bandpass',4000,1,.2,.03,0);break;case 3:dMetal(t,7500,.9,.05);break;case 4:[0,.009,.018,.027].forEach((o,i)=>dNoise(t,'bandpass',1200,2.5,1.1,i<3?.012:.22,o));break;case 5:dMetal(t,7000,.9,.32);break;case 6:dTone(t,420,170,.12,.5,.3);dNoise(t,'bandpass',3500,1,.08,.02,0);break;case 8:zap(t);break;default:dMetal(t,4500,.8,1.1);dNoise(t,'highpass',6000,.5,.2,.6,0)}}
+/* キットの音(kdrum): KB(既定)+キットの値で9つの音を鳴らす。値の意味は kit_tuner.html を参照 */
+function kdrum(l,ds,K){const t=AC.currentTime+(ds||0),P=l===8?Object.assign({},ZAP,(K.v||{})[8]):Object.assign({},KB[l],(K.v||{})[l]);switch(l){case 0:dTone(t,P.f0,P.f1,P.fd,P.g,P.dec);dNoise(t,'highpass',3000,.7,P.nz,.012,0);break;case 1:case 6:dTone(t,P.f0,P.f1,P.fd,P.g,P.dec);dNoise(t,'bandpass',2500,1,P.nz,.02,0);break;case 2:dTone(t,P.f0,P.f1,P.fd,P.g,P.dec,'triangle');dNoise(t,'highpass',P.nf,.7,P.ng,P.nd,0);dNoise(t,'bandpass',4000,1,.2,.03,0);break;case 3:case 5:dMetal(t,P.hp,P.g,P.dec);break;case 4:[0,.009,.018,.027].forEach((o,i)=>dNoise(t,'bandpass',P.f,P.q,P.g,i<3?.012:P.dec,o));break;case 8:zap(t,P);break;default:dMetal(t,P.hp,P.g,P.dec);dNoise(t,'highpass',6000,.5,.2,P.dec*.55,0)}}
+function kdrum(l,ds,K){const t=AC.currentTime+(ds||0),P=l===8?Object.assign({},ZAP,(K.v||{})[8]):Object.assign({},KB[l],(K.v||{})[l]);switch(l){case 0:dTone(t,P.f0,P.f1,P.fd,P.g,P.dec);dNoise(t,'highpass',3000,.7,P.nz,.012,0);break;case 1:case 6:dTone(t,P.f0,P.f1,P.fd,P.g,P.dec);dNoise(t,'bandpass',2500,1,P.nz,.02,0);break;case 2:dTone(t,P.f0,P.f1,P.fd,P.g,P.dec,'triangle');dNoise(t,'highpass',P.nf,.7,P.ng,P.nd,0);dNoise(t,'bandpass',4000,1,.2,.03,0);break;case 3:case 5:dMetal(t,P.hp,P.g,P.dec);break;case 4:[0,.009,.018,.027].forEach((o,i)=>dNoise(t,'bandpass',P.f,P.q,P.g,i<3?.012:P.dec,o));break;case 8:zap(t,P);break;default:dMetal(t,P.hp,P.g,P.dec);dNoise(t,'highpass',6000,.5,.2,P.dec*.55,0)}}
+
+const BASEKITS=JSON.parse(JSON.stringify(KITS));
+const VN=['0 キック','1 ロータム','2 スネア','3 クローズHH','4 クラップ','5 オープンHH','6 ハイタム','7 クラッシュ','8 チュン'];
+const TOM=[['f0','最初の高さ',150,2000,10,'Hz'],['f1','下がり先',40,1000,5,'Hz'],['fd','下降の時間',.02,.4,.005,'s'],['dec','長さ',.05,.9,.01,'s'],['g','音量',.2,1,.01,''],['nz','アタックのノイズ',0,.5,.01,'']];
+const SCH={0:[['f0','最初の高さ',60,400,1,'Hz'],['f1','下がり先',25,120,1,'Hz'],['fd','下降の時間',.02,.3,.005,'s'],['dec','長さ',.08,1,.01,'s'],['g','音量',.2,1,.01,''],['nz','クリック(ノイズ)',0,.6,.01,'']],
+1:TOM,6:TOM,
+2:[['f0','胴の最初の高さ',120,500,5,'Hz'],['f1','胴の下がり先',80,400,5,'Hz'],['fd','胴の下降の時間',.02,.2,.005,'s'],['g','胴の音量',0,.6,.01,''],['dec','胴の長さ',.04,.4,.01,'s'],['nf','ノイズの高さ',600,4000,50,'Hz'],['ng','ノイズの音量',0,.8,.01,''],['nd','ノイズの長さ',.05,.5,.01,'s']],
+3:[['hp','高さ(低い音をカット)',2000,12000,100,'Hz'],['g','音量',.2,1.4,.05,''],['dec','長さ',.01,.15,.005,'s']],
+4:[['f','高さ',600,3000,50,'Hz'],['q','鋭さ',.5,6,.1,''],['g','音量',.3,1.8,.05,''],['dec','余韻の長さ',.04,.5,.01,'s']],
+5:[['hp','高さ(低い音をカット)',2000,12000,100,'Hz'],['g','音量',.2,1.4,.05,''],['dec','長さ',.05,.8,.01,'s']],
+7:[['hp','高さ(低い音をカット)',2000,12000,100,'Hz'],['g','音量',.2,1.4,.05,''],['dec','長さ',.2,2.5,.05,'s']],
+8:[['f0','最初の高さ',2000,16000,50,'Hz'],['f1','下がり先',100,2000,10,'Hz'],['tau','下降の速さ(小さいほど速い)',.002,.05,.001,'s'],['dec','長さ',.01,.15,.005,'s'],['metal','金属感',0,.4,.01,''],['ratio','金属の音程比',1.2,2.2,.01,''],['noise','ノイズ',0,.6,.01,''],['body','低い胴鳴り',0,1,.01,''],['bodyF','胴鳴りの高さ',100,900,10,'Hz'],['bodyDec','胴鳴りの長さ',.02,1,.01,'s'],['gain','全体の音量',.3,2,.05,'']]};
+const $=q=>document.querySelector(q);let AC=null,cur='kit1',vc=0,store={};
+try{store=JSON.parse(localStorage.getItem('nr_kit_tuner')||'{}')}catch(e){}
+function save(){try{localStorage.setItem('nr_kit_tuner',JSON.stringify(store))}catch(e){}}
+function ac(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
+const kitNow=k=>({n:KITS[k].n,v:Object.assign({},KITS[k].v,store[k]||{})});
+function vals(k,l){return l===8?Object.assign({},ZAP,KITS[k].v[8],(store[k]||{})[8]):Object.assign({},KB[l],KITS[k].v[l],(store[k]||{})[l])}
+function fmt(v){return +(+v).toFixed(4)}
+function lineOf(k){const v={};for(let l=0;l<9;l++){const P=vals(k,l);const o={};Object.keys(l===8?ZAP:KB[l]).forEach(q=>o[q]=fmt(P[q]));v[l]=o}
+ const j=o=>'{'+Object.keys(o).map(q=>q+':'+(typeof o[q]==='object'?j(o[q]):o[q])).join(',')+'}';return "KITS."+k+"={n:'"+KITS[k].n+"',v:"+j(v)+"};"}
+function show(){$('#out').value=lineOf(cur);SCH[vc].forEach(([q,,,,,u])=>{const P=vals(cur,vc);$('#i_'+q).value=P[q];$('#v_'+q).textContent=fmt(P[q])+(u||'')})}
+function play(l,d,k){kdrum(l,d||0,kitNow(k||cur))}
+function build(){const sl=$('#sl');sl.innerHTML='';SCH[vc].forEach(([q,n,lo,hi,st])=>{const r=document.createElement('div');r.className='r';r.innerHTML='<b>'+n+'</b><input type="range" id="i_'+q+'" min="'+lo+'" max="'+hi+'" step="'+st+'"><span id="v_'+q+'"></span>';sl.appendChild(r);const i=r.querySelector('input');
+ i.oninput=e=>{store[cur]=store[cur]||{};store[cur][vc]=Object.assign(store[cur][vc]||vals(cur,vc),{[q]:+e.target.value});save();show()};i.onchange=()=>{ac();play(vc,.02)}});show()}
+Object.keys(KITS).forEach(k=>$('#kit').add(new Option(k.replace('kit','キット')+' '+KITS[k].n,k)));VN.forEach((n,i)=>$('#vc').add(new Option(n,i)));
+$('#kit').onchange=e=>{cur=e.target.value;build()};$('#vc').onchange=e=>{vc=+e.target.value;build()};
+$('#play').onclick=()=>{ac();play(vc,.02)};
+$('#fast').onclick=()=>{ac();[0,1,2,3].forEach(i=>play(vc,.02+i*.1))};
+$('#all').onclick=()=>{ac();for(let l=0;l<9;l++)play(l,.02+l*.45)};
+$('#demo').onclick=()=>{ac();const b=60/150/4;for(let i=0;i<16;i++){const t=.05+i*b;if(i%8===0||i===10)play(0,t);if(i%8===4)play(2,t);if(i%2===0&&i<12)play(3,t);if(i===14||i===15)play(8,t);if(i===0)play(7,t)}};
+$('#rv').onclick=()=>{if(store[cur])delete store[cur][vc];save();show()};
+$('#rk').onclick=()=>{delete store[cur];save();show()};
+async function cp(t){try{await navigator.clipboard.writeText(t);$('#msg').textContent='コピーしました'}catch(e){$('#out').value=t;$('#out').select();$('#msg').textContent='選択しました。長押しでコピーしてください'}}
+$('#cp1').onclick=()=>cp(lineOf(cur));
+$('#cpa').onclick=()=>cp(Object.keys(KITS).map(lineOf).join('\n'));
+build();
+</script>
+</body>
+</html>
