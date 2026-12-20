@@ -54,7 +54,11 @@ canvas{width:100%;display:block;background:#000;touch-action:none}
 <label style="display:block;margin:4px 0">① 全体の高さ(%, 上へ。0〜45) <input type="number" id="cY" min="0" max="45" step="1" style="width:70px"></label>
 <label style="display:block;margin:4px 0">② 発射点の高さ(%, 上へ。-50〜150。0=円の中心) <input type="number" id="cO" min="-50" max="150" step="5" style="width:70px"></label>
 <label style="display:block;margin:4px 0">③ 縦の長さ(%, 縦長に。0〜100。0=正円) <input type="number" id="cV" min="0" max="100" step="5" style="width:70px"></label>
-<canvas id="cpv" height="170" style="display:block;border-radius:6px;margin:6px 0"></canvas><button id="cRst" style="user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;background:linear-gradient(to right,rgba(0,229,255,.45) var(--pg,0%),transparent var(--pg,0%))">長押しで初期値に戻す</button></div></div>
+<canvas id="cpv" height="170" style="display:block;border-radius:6px;margin:6px 0"></canvas>
+<div id="cSrc" style="font-size:12px;opacity:.8;margin:2px 0"></div>
+<div class="row"><button id="cOwn">自分の調整をやめて、共通の初期値に戻す</button></div>
+<div class="row"><button id="cReg" hidden style="user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;background:linear-gradient(to right,rgba(0,229,255,.45) var(--pg,0%),transparent var(--pg,0%))">長押しで、いまの値を全員の初期値として登録</button></div>
+<div style="font-size:11px;opacity:.65">登録できるのは、VIPのIDだけです。登録すると、他の機器でも、この値で始まります。</div></div></div>
 <div class="card" id="acct"></div>
 <div id="cfginfo" style="opacity:.6;font-size:11px"></div>
 <div>キーコンフィグ (押して変更) / スマホは画面タップ</div><div class="row" id="keys"></div><div style="opacity:.7;font-size:12px;margin-top:4px">難易度ごとの使用キー: BEGINNER=3・4・5鍵(3列) / EASY=2・3・5・6鍵(4列) / NORMAL=2〜6鍵(5列) / HYPER=SCR+1〜7鍵(8列)。スマホは列をタップ。</div>
@@ -150,13 +154,16 @@ KITS.kit7={n:'万能',v:{0:{f0:160,f1:50,fd:0.06,g:0.62,dec:0.4,nz:0.1},1:{f0:62
 const FEATURES={melody:true,sndsel:true,fx2:false,drum:false,sdrum:false,drumchart:false,syncfix:true,kits:false,circle:false}; /* circle=円形配置(設定の「配置:円形」で、光が中央から外へ進み、下半円でタップ) / kits=ドラムのキット音色(音色欄に キット1〜7 が増える) / melody=メロディ打鍵音(FALSEで全員が旧アルペジオ) / sndsel=打鍵音の切替欄 / fx2=打鍵エフェクト強化(花火) / drum=ドラムキット音色 / sdrum=シンセドラム音色(電子ドラム) / drumchart=ドラム専用譜面(音色がドラムのとき) / syncfix=曲ごとの音ズレ補正(songs.jsonのsync秒だけ譜面を遅らせる) */
 const flags=createFeatureFlags(FEATURES,{search:location.search});
 const CFGKEY='nr_cfg_v1';let CFGSRC='初期値';
+/* 円形配置の共通の初期値: Config シートの circy / circo / circv(VIPのIDが設定画面から登録)。全員に反映される */
+let CIRC_DEF={Y:0,O:0,V:0};const CIRCK={circy:'Y',circo:'O',circv:'V'};
+function applyCircDef(rows){CIRC_DEF={Y:0,O:0,V:0};(Array.isArray(rows)?rows:[]).forEach(r=>{const k=r&&CIRCK[String(r.key||'').trim().toLowerCase()];if(k&&r.value!==''&&r.value!==null&&isFinite(+r.value))CIRC_DEF[k]=+r.value})}
 function renderFeatures(){document.querySelectorAll('[data-feature]').forEach(el=>{el.style.display=flags.isOn(el.dataset.feature)?'':'none'});
  const ts=$('#tone');if(ts){for(const[k,nm]of[['drum','音色:ドラムキット'],['sdrum','音色:シンセドラム']]){const op=[...ts.options].find(o=>o.value===k);if(flags.isOn(k)&&!op){const o=document.createElement('option');o.value=k;o.textContent=nm;ts.appendChild(o);if((LS('nr_set')||{}).tone===k)ts.value=k}else if(!flags.isOn(k)&&op)op.remove()}for(const k in KITS){const op=[...ts.options].find(o=>o.value===k);if(flags.isOn('kits')&&!op){const o=document.createElement('option');o.value=k;o.textContent='音色:'+k.replace('kit','キット')+' '+KITS[k].n;ts.appendChild(o);if((LS('nr_set')||{}).tone===k)ts.value=k}else if(!flags.isOn('kits')&&op)op.remove()}}
 const i=$('#cfginfo');if(i)i.textContent='機能スイッチ: '+CFGSRC}
-async function loadConfig(){const sv=LS(CFGKEY);if(sv&&Array.isArray(sv.rows)){flags.setRows(sv.rows);CFGSRC='前回の保存分('+sv.rows.length+'件)'}renderFeatures();
+async function loadConfig(){const sv=LS(CFGKEY);if(sv&&Array.isArray(sv.rows)){flags.setRows(sv.rows);applyCircDef(sv.rows);CFGSRC='前回の保存分('+sv.rows.length+'件)'}renderFeatures();
  if(!API_URL)return;
  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),5000);const r=await fetch(API_URL+'?action=getConfig',{signal:c.signal});clearTimeout(t);const j=await r.json();
-  if(j&&Array.isArray(j.config)){flags.setRows(j.config);LS(CFGKEY,{rows:j.config,at:Date.now()});CFGSRC='最新('+j.config.length+'件)';renderFeatures()}}catch(e){}}
+  if(j&&Array.isArray(j.config)){flags.setRows(j.config);applyCircDef(j.config);LS(CFGKEY,{rows:j.config,at:Date.now()});CFGSRC='最新('+j.config.length+'件)';renderFeatures()}}catch(e){}}
 const meloOn=()=>flags.isOn('melody')&&!(flags.isOn('sndsel')&&S.set.snd==='old'); /* メロディ打鍵音を使うか(入口の判定) */
 loadConfig();
 const S={songs:[],logs:[],fav:LS('nr_fav')||[],set:Object.assign({off:0,keys:DK.slice(),bg:1,auto:1,ana:1,se:1,url:'',token:''},LS('nr_set')||{})};
@@ -355,8 +362,9 @@ function loop(){if(!G)return;const t=now();
 /* 打鍵エフェクト(スイッチ fx2): 判定位置から外へ広がる花火。ノートの下に描き、プレイの邪魔をしない。50コンボごとに画面中央で大きな花火 */
 /* 円形配置(スイッチ circle): 光が中央から放射状に外へ進み、下半円(横〜下)の円弧でタップする。上半分は空ける。判定の時刻は通常配置と同じ */
 const circOn=()=>flags.isOn('circle')&&S.set.lay==='circ';
-/* 位置の調整(ログイン中のみ): circY=全体を上へ(画面高さの%, 0〜45) / circO=発射点を上へ(縦半径の%, -50〜150。0=円の中心) / circV=縦に長く(%, 0〜100。0=正円) */
-function lyC(W,H,L){const R=Math.min(W*.44,H*.5),m=Math.max(24,H*.04),u=S.user&&flags.isOn('circle'),cl=(v,lo,hi)=>Math.min(Math.max(+v||0,lo),hi),y=u?cl(S.set.circY,0,45):0,o=u?cl(S.set.circO,-50,150):0,v=u?cl(S.set.circV,0,100):0,Ry=Math.min(R*(1+v/100),(H-m-30)/1.8),cy=Math.max(H-Ry-m-y/100*H,Ry*.8+30);return{cx:W/2,cy,R,Ry,L:L||(G&&G.L),ox:W/2,oy:Math.max(24,Math.min(H-10,cy-o/100*Ry))}}
+/* 位置: 共通の初期値(CIRC_DEF。全員)を、ログイン中の人は自分の調整(S.set.circY/O/V。この端末だけ)で上書きできる。circY=全体を上へ(画面高さの%, 0〜45) / circO=発射点を上へ(縦半径の%, -50〜150。0=円の中心) / circV=縦に長く(%, 0〜100。0=正円) */
+function cirV(k){const p=S.user?S.set['circ'+k]:null;return p===undefined||p===null?CIRC_DEF[k]:+p||0}
+function lyC(W,H,L){const R=Math.min(W*.44,H*.5),m=Math.max(24,H*.04),u=flags.isOn('circle'),cl=(v,lo,hi)=>Math.min(Math.max(+v||0,lo),hi),y=u?cl(cirV('Y'),0,45):0,o=u?cl(cirV('O'),-50,150):0,v=u?cl(cirV('V'),0,100):0,Ry=Math.min(R*(1+v/100),(H-m-30)/1.8),cy=Math.max(H-Ry-m-y/100*H,Ry*.8+30);return{cx:W/2,cy,R,Ry,L:L||(G&&G.L),ox:W/2,oy:Math.max(24,Math.min(H-10,cy-o/100*Ry))}}
 function laneA(l,L){return Math.PI*(1-(l+.5)/L)}
 function laneAt(dx,dy,L){const a=Math.atan2(Math.max(dy,0),dx);return Math.min(L-1,Math.max(0,Math.floor((1-a/Math.PI)*L)))}
 function drawC(c,W,H,t,ly){const{cx,cy,R,Ry,ox,oy}=ly,L=G.L,P=Math.PI,Ex=R+12,Ey=Ry+12,bx=a=>cx+Ex*Math.cos(a),by=a=>cy+Ey*Math.sin(a);
@@ -369,15 +377,23 @@ function drawC(c,W,H,t,ly){const{cx,cy,R,Ry,ox,oy}=ly,L=G.L,P=Math.PI,Ex=R+12,Ey
  c.strokeStyle='#ff0';c.lineWidth=3;c.beginPath();c.ellipse(cx,cy,R,Ry,0,0,P);c.stroke();
  for(let l=0;l<L;l++){const a=laneA(l,L);c.strokeStyle=L===8&&l===0?'#ff2d95':l%2?'#e8f0ff':'#00e5ff';c.lineWidth=2;c.beginPath();c.arc(cx+R*Math.cos(a),cy+Ry*Math.sin(a),12,0,2*P);c.stroke()}
  c.fillStyle='#fff';c.beginPath();c.arc(ox,oy,4,0,2*P);c.fill()}
-function renderCirc(){const e=$('#circset');if(!e)return;e.hidden=!S.user;if(!S.user)return;$('#cY').value=S.set.circY||0;$('#cO').value=S.set.circO||0;$('#cV').value=S.set.circV||0;circPv()}
+function circOwn(){return ['Y','O','V'].some(k=>S.set['circ'+k]!==undefined&&S.set['circ'+k]!==null)}
+function circSrc(){const e=$('#cSrc');if(e)e.textContent=circOwn()?'いまの値: この端末の自分の調整':'いまの値: 共通の初期値'}
+function renderCirc(){const e=$('#circset');if(!e)return;e.hidden=!S.user;if(!S.user)return;$('#cY').value=cirV('Y');$('#cO').value=cirV('O');$('#cV').value=cirV('V');$('#cReg').hidden=!S.user.vip;circSrc();circPv()}
 function circPv(){const v=$('#cpv');if(!v)return;const W0=Math.min(innerWidth,760),H0=Math.round(innerHeight*.92),k=v.height/H0,s=1/k,P=Math.PI;v.width=Math.round(W0*k);const c=v.getContext('2d'),ly=lyC(W0,H0,7),{cx,cy,R,Ry,ox,oy}=ly;c.setTransform(k,0,0,k,0,0);c.fillStyle='#050510';c.fillRect(0,0,W0,H0);
  c.strokeStyle='#335';c.lineWidth=s;for(let l=0;l<=7;l++){const a=P*(1-l/7);c.beginPath();c.moveTo(ox,oy);c.lineTo(cx+R*Math.cos(a),cy+Ry*Math.sin(a));c.stroke()}
  c.strokeStyle='#ff0';c.lineWidth=2*s;c.beginPath();c.ellipse(cx,cy,R,Ry,0,0,P);c.stroke();c.fillStyle='#0ef';for(let l=0;l<7;l++){const a=laneA(l,7);c.beginPath();c.arc(cx+R*Math.cos(a),cy+Ry*Math.sin(a),3*s,0,2*P);c.fill()}
  c.fillStyle='#fff';c.beginPath();c.arc(ox,oy,4*s,0,2*P);c.fill()}
-/* 長押しで初期値に戻すボタン(1秒。誤操作防止) */
-function holdReset(){const b=$('#cRst');if(!b)return;let t0=0,id=0;const txt='長押しで初期値に戻す',stop=()=>{clearInterval(id);id=0;b.style.setProperty('--pg','0%');b.textContent=txt};
- b.onpointerdown=e=>{e.preventDefault();if(id)return;t0=performance.now();b.textContent='そのまま押し続ける…';id=setInterval(()=>{const p=Math.min(1,(performance.now()-t0)/1000);b.style.setProperty('--pg',p*100+'%');if(p>=1){stop();S.set.circY=0;S.set.circO=0;S.set.circV=0;LS('nr_set',S.set);renderCirc();b.textContent='初期値に戻しました';setTimeout(()=>{if(!id)b.textContent=txt},1500)}},30)};
- ['pointerup','pointerleave','pointercancel'].forEach(ev=>b['on'+ev]=stop);b.oncontextmenu=e=>e.preventDefault()}
+/* 長押し(1秒)ボタン: 誤操作防止。押し続けると色が左から埋まり、満たされたら run() を実行して、返した文章をボタンに出す */
+function holdBtn(b,run){if(!b)return;let t0=0,id=0;const txt=b.textContent,stop=()=>{clearInterval(id);id=0;b.style.setProperty('--pg','0%');b.textContent=txt};
+ b.onpointerdown=e=>{e.preventDefault();if(id)return;t0=performance.now();b.textContent='そのまま押し続ける…';id=setInterval(async()=>{const p=Math.min(1,(performance.now()-t0)/1000);b.style.setProperty('--pg',p*100+'%');if(p>=1){clearInterval(id);id=-1;b.style.setProperty('--pg','0%');b.textContent='登録中…';let m='';try{m=await run()}catch(x){m='登録できませんでした'}b.textContent=m;setTimeout(()=>{id=0;b.textContent=txt},2200)}},30)};
+ ['pointerup','pointerleave','pointercancel'].forEach(ev=>b['on'+ev]=()=>{if(id>0)stop()});b.oncontextmenu=e=>e.preventDefault()}
+/* 共通の初期値として登録(VIPのIDだけ。サーバー側でも確認する)。いまの設定画面の値を Config シートに保存し、全員の初期値になる */
+async function regCirc(){if(!(S.user&&S.user.vip))return 'VIPのIDだけが登録できます';
+ const y=cirV('Y'),o=cirV('O'),v=cirV('V'),r=await api('setCirc',null,{y,o,v});
+ if(!r)return '登録できませんでした(通信・ログインを確認)';if(!r.ok)return r.msg||'登録できませんでした';
+ CIRC_DEF={Y:r.y,O:r.o,V:r.v};const sv=LS(CFGKEY)||{rows:[]},rows=(sv.rows||[]).filter(x=>!CIRCK[String(x&&x.key||'').toLowerCase()]);rows.push({key:'circy',value:r.y,who:''},{key:'circo',value:r.o,who:''},{key:'circv',value:r.v,who:''});LS(CFGKEY,{rows,at:Date.now()});
+ ['Y','O','V'].forEach(k=>delete S.set['circ'+k]);LS('nr_set',S.set);renderCirc();return '全員の初期値として登録しました'}
 function fxDraw(c,W,H,lw,jy,CI){const T=performance.now();G.fx=G.fx.filter(f=>T-f.t<(f.big?900:450));c.save();c.globalCompositeOperation='lighter';
  for(const f of G.fx){const D=f.big?900:450,k=(T-f.t)/D,e=1-Math.pow(1-k,3),al=1-k;
   if(f.big){const cx=CI?CI.cx:W/2,cy=CI?CI.cy-CI.Ry*.55:H*.38,R=Math.min(W,H)*(CI?.3:.35)*e;c.fillStyle=`rgba(255,220,120,${al*.8})`;for(let i=0;i<24;i++){const a=i/24*6.283+f.a,rr=R*(.6+.4*((i*7)%5)/4);c.fillRect(cx+Math.cos(a)*rr-2,cy+Math.sin(a)*rr+k*k*40-2,4,4)}c.strokeStyle=`rgba(255,255,255,${al*.5})`;c.lineWidth=3;c.beginPath();c.arc(cx,cy,R,0,6.283);c.stroke();continue}
@@ -425,7 +441,7 @@ function renderSet(){$('#off').value=S.set.off;renderAcct();$('#bg').checked=!!S
  $('#keys').innerHTML=S.set.keys.map((k,i)=>`<button data-k="${i}">${i?i+'鍵':'SCR'}: ${k}</button>`).join('')}
 $('#keys').onclick=e=>{const i=e.target.dataset.k;if(i==null)return;e.target.textContent='…押して';const f=ev=>{ev.preventDefault();S.set.keys[i]=ev.code;removeEventListener('keydown',f,true);renderSet()};addEventListener('keydown',f,true)};
 $('#toSet').onclick=()=>{renderSet();renderCirc();show('set')};
-$('#cY').oninput=()=>{S.set.circY=Math.min(45,Math.max(0,+$('#cY').value||0));LS('nr_set',S.set);circPv()};$('#cO').oninput=()=>{S.set.circO=Math.min(150,Math.max(-50,+$('#cO').value||0));LS('nr_set',S.set);circPv()};$('#cV').oninput=()=>{S.set.circV=Math.min(100,Math.max(0,+$('#cV').value||0));LS('nr_set',S.set);circPv()};holdReset();
+$('#cY').oninput=()=>{S.set.circY=Math.min(45,Math.max(0,+$('#cY').value||0));LS('nr_set',S.set);circSrc();circPv()};$('#cO').oninput=()=>{S.set.circO=Math.min(150,Math.max(-50,+$('#cO').value||0));LS('nr_set',S.set);circSrc();circPv()};$('#cV').oninput=()=>{S.set.circV=Math.min(100,Math.max(0,+$('#cV').value||0));LS('nr_set',S.set);circSrc();circPv()};$('#cOwn').onclick=()=>{['Y','O','V'].forEach(k=>delete S.set['circ'+k]);LS('nr_set',S.set);renderCirc()};holdBtn($('#cReg'),regCirc);
 $('#sback').onclick=()=>{S.set.off=+$('#off').value||0;S.set.bg=+$('#bg').checked;S.set.se=+$('#se').checked;S.set.auto=+$('#auto').checked;S.set.ana=+$('#ana2').checked;LS('nr_set',S.set);show('sel')};
 
 /* ---------- アカウント / 広告 ---------- */
@@ -438,7 +454,7 @@ function renderWho(){const w=$('#who');if(!w)return;if(!API_URL){w.textContent='
 function renderAcct(){renderWho();const e=$('#acct');if(!e)return;if(!API_URL){e.innerHTML='<div style="opacity:.7">ログイン機能: オフ(config.js の API が空欄)</div>';return}
  if(S.user){const d=S.user.dev;e.innerHTML=`<div>ログイン中: <b>${S.user.id}</b></div><div>利用期限: ${S.user.exp||'無期限'}　／　広告: なし(期限まで)</div>${d?`<div>登録端末: ${d.n} / ${d.max} 台</div>`:''}<div class="row"><button id="lout">ログアウト</button></div>`;$('#lout').onclick=()=>logout('ログアウトしました。')}
  else{e.innerHTML='<div>ログインしていません(広告が表示されます)</div><div class="row"><button id="lin">ログイン</button></div>';$('#lin').onclick=()=>showLogin('')}}
-async function loadUser(){const m=await api('me');if(m&&m.id){S.user={id:m.id,exp:m.exp,dev:m.dev};return true}return false}
+async function loadUser(){const m=await api('me');if(m&&m.id){S.user={id:m.id,exp:m.exp,dev:m.dev,vip:!!m.vip};return true}return false}
 $('#lgo').onclick=async()=>{const id=$('#lid').value.trim(),pw=$('#lpw').value;if(!id||!pw){$('#lmsg').textContent='IDとパスワードを入力してください。';return}
  $('#lmsg').textContent='確認中…';const j=await api('login',null,{id,pw,dev:DEV,dn:devName()});
  if(!j){$('#lmsg').textContent='サーバーに接続できません。通信を確認してください。';return}if(j.err){$('#lmsg').textContent=j.err;return}
